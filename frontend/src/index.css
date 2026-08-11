@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@theme {
+  --color-primary-50: #e7ecf0;
+  --color-primary-100: #c2d0db;
+  --color-primary-500: #2563A6; /* Medical Blue */
+  --color-primary-600: #1d4f85;
+  --color-primary-700: #163e69;
+  --color-primary-800: #16324F; /* Deep Navy - Slightly lighter */
+  --color-primary-900: #0f243a; /* Deep Navy - Dark */
+  
+  --color-secondary-50: #e8f5f5;
+  --color-secondary-100: #c5e6e6;
+  --color-secondary-500: #159A9C; /* Teal */
+  --color-secondary-600: #107b7d;
+  
+  --color-success-50: #eaf5f0;
+  --color-success-100: #cbe6d9;
+  --color-success-500: #2E9B68; /* Soft Emerald */
+  --color-success-600: #257c53;
+  
+  --color-warning-50: #fbf5ea;
+  --color-warning-100: #f5e5c9;
+  --color-warning-500: #D89B2B; /* Amber */
+  --color-warning-600: #ad7c22;
+  
+  --color-danger-50: #fbeeea;
+  --color-danger-100: #f5d4c9;
+  --color-danger-500: #D9534F; /* Professional Red */
+  --color-danger-600: #ae423f;
+  
+  --color-background: #F4F7FA; /* Very Light Cool Gray */
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+  
+  /* Soft UI Shadows */
+  --shadow-soft: 0 4px 20px -2px rgba(22, 50, 79, 0.05);
+  --shadow-soft-md: 0 8px 30px -4px rgba(22, 50, 79, 0.08);
+  --shadow-soft-lg: 0 15px 40px -5px rgba(22, 50, 79, 0.12);
+  --shadow-inner-soft: inset 0 2px 4px 0 rgba(22, 50, 79, 0.03);
+}
+
+@layer base {
+  html, body {
+    @apply bg-background text-slate-800 antialiased font-sans h-full w-full m-0 p-0;
+  }
+  
+  #root {
+    @apply h-full w-full flex flex-col;
+  }
+
+  /* Typography Hierarchy Overrides */
+  h1 { @apply text-3xl font-bold tracking-tight text-primary-900; }
+  h2 { @apply text-xl font-semibold tracking-tight text-primary-800; }
+  h3 { @apply text-lg font-medium text-slate-800; }
+  h4 { @apply text-base font-medium text-slate-700; }
+  p { @apply text-slate-600; }
+}
+
+@layer components {
+  /* Subtle Glassmorphism */
+  .glass-panel {
+    @apply bg-white/70 backdrop-blur-xl border border-white/40 shadow-soft;
+  }
+  
+  .glass-panel-dark {
+    @apply bg-primary-900/80 backdrop-blur-xl border border-white/10 shadow-soft-lg;
+  }
+
+  /* Bento UI Grid Utilities */
+  .bento-grid {
+    @apply grid gap-6;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+
+  .bento-grid-dashboard {
+    @apply grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-min;
+  }
+}
