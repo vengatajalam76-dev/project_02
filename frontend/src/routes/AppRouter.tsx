@@ -12,6 +12,10 @@ import { PharmacyDashboard } from '../pages/pharmacy/Dashboard';
 import { AdminDashboard } from '../pages/admin/Dashboard';
 import { NurseDashboard } from '../pages/nurse/Dashboard';
 import { ComingSoon } from '../pages/ComingSoon';
+import { UsersDashboard } from '../pages/admin/UsersDashboard';
+import { PatientsDashboard } from '../pages/admin/PatientsDashboard';
+import { AuditDashboard } from '../pages/admin/AuditDashboard';
+import { SettingsDashboard } from '../pages/admin/SettingsDashboard';
 
 export function AppRouter() {
   return (
@@ -25,7 +29,13 @@ export function AppRouter() {
 
         {/* ADMIN */}
         <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route path="admin">
+            <Route path="dashboard" element={<AdminDashboard />} />
+            <Route path="users" element={<UsersDashboard />} />
+            <Route path="patients" element={<PatientsDashboard />} />
+            <Route path="audit-logs" element={<AuditDashboard />} />
+            <Route path="settings" element={<SettingsDashboard />} />
+          </Route>
         </Route>
 
         {/* DOCTOR */}

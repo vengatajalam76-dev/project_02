@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { X, AlertTriangle, Plus } from 'lucide-react';
 import type { Medicine } from '../../types';
 import { useAppStore } from '../../store';
@@ -10,6 +11,23 @@ interface RestockModalProps {
 
 export function RestockModal({ isOpen, onClose, lowStockMeds }: RestockModalProps) {
   const restockMedicine = useAppStore((state) => state.restockMedicine);
+  const [restockAmounts, setRestockAmounts] = useState<Record<string, string>>({});
+
+  const handleRestock = (medId: string, minStock: number) => {
+    const inputAmount = parseInt(restockAmounts[medId] || '');
+    const amount = isNaN(inputAmount) || inputAmount <= 0 
+      ? Math.max(50, minStock * 2) 
+      : inputAmount;
+    
+    restockMedicine(medId, amount);
+    
+    // Clear input for this med
+    setRestockAmounts(prev => {
+      const next = { ...prev };
+      delete next[medId];
+      return next;
+    });
+  };
 
   if (!isOpen) return null;
 
@@ -56,16 +74,23 @@ export function RestockModal({ isOpen, onClose, lowStockMeds }: RestockModalProp
                       </span>
                     </div>
                   </div>
-                  <button 
-                    onClick={() => {
-                      const amount = Math.max(50, med.minStock * 2);
-                      restockMedicine(med.id, amount);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-50 text-primary-700 hover:bg-primary-100 rounded-lg text-sm font-semibold transition-colors"
-                  >
-                    <Plus size={16} />
-                    Restock
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <input 
+                      type="number"
+                      min="1"
+                      placeholder="Qty"
+                      value={restockAmounts[med.id] || ''}
+                      onChange={(e) => setRestockAmounts({...restockAmounts, [med.id]: e.target.value})}
+                      className="w-20 px-2 py-1.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-500"
+                    />
+                    <button 
+                      onClick={() => handleRestock(med.id, med.minStock)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-50 text-primary-700 hover:bg-primary-100 rounded-lg text-sm font-semibold transition-colors"
+                    >
+                      <Plus size={16} />
+                      Restock
+                    </button>
+                  </div>
                 </div>
               </div>
             ))

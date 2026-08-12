@@ -21,7 +21,7 @@ const roleNavigation: Record<Role, NavItem[]> = {
     { label: 'Users', path: '/admin/users', icon: ShieldAlert },
     { label: 'Patients', path: '/admin/patients', icon: Users },
     { label: 'Audit Logs', path: '/admin/audit-logs', icon: Database },
-    { label: 'Settings', path: '/settings', icon: Settings },
+    { label: 'Settings', path: '/admin/settings', icon: Settings },
   ],
   DOCTOR: [
     { label: 'Dashboard', path: '/doctor/dashboard', icon: LayoutDashboard },

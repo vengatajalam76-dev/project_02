@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import type { User, Patient, Appointment, Prescription, LabRequest, LabReport, Medicine, Invoice, TimelineEvent, NotificationItem, EmergencyCase, AuditLog } from '../types';
-import { mockUsers, mockPatients, mockAppointments, mockMedicines, mockPrescriptions, mockLabRequests, mockLabReports, mockInvoices, mockTimelineEvents, mockNotifications, mockAuditLogs, mockEmergencyCases } from '../data/mockData';
+import { auditService } from '../services/auditService';
+import type { User, Patient, PatientDocument, PatientConsent, Appointment, Prescription, LabRequest, LabReport, Medicine, Invoice, TimelineEvent, NotificationItem, EmergencyCase, AuditLog, RoleConfig, Shift, UserSession, TemporaryAccess, AccessRequest, Permission, SecurityIncident, Anomaly } from '../types';
+import { mockUsers, mockPatients, mockDocuments, mockConsents, mockAppointments, mockMedicines, mockPrescriptions, mockLabRequests, mockLabReports, mockInvoices, mockTimelineEvents, mockNotifications, mockAuditLogs, mockEmergencyCases, mockRoles, mockShifts, mockSessions, mockTemporaryAccess, mockAccessRequests, mockSecurityIncidents, mockAnomalies } from '../data/mockData';
 
 interface AppState {
   // Auth & UI State
@@ -12,6 +13,8 @@ interface AppState {
   // Data State
   users: User[];
   patients: Patient[];
+  documents: PatientDocument[];
+  consents: PatientConsent[];
   appointments: Appointment[];
   prescriptions: Prescription[];
   labRequests: LabRequest[];
@@ -21,7 +24,23 @@ interface AppState {
   timeline: TimelineEvent[];
   notifications: NotificationItem[];
   auditLogs: AuditLog[];
+  securityIncidents: SecurityIncident[];
+  anomalies: Anomaly[];
   emergencyCases: EmergencyCase[];
+  roles: RoleConfig[];
+  shifts: Shift[];
+  sessions: UserSession[];
+  temporaryPermissions: TemporaryAccess[];
+  accessRequests: AccessRequest[];
+
+  // Actions - Users & Access
+  createUser: (user: Omit<User, 'id'>) => void;
+  updateUser: (id: string, updates: Partial<User>) => void;
+  suspendUser: (id: string) => void;
+  updateUserRole: (id: string, newRole: User['role']) => void;
+  revokeSession: (sessionId: string) => void;
+  updateRolePermissions: (roleId: string, permissions: RoleConfig['basePermissions']) => void;
+  grantTemporaryAccess: (userId: string, permission: Permission, reason: string, durationHours: number) => void;
 
   // Actions - Auth & UI
   login: (userId: string) => void;
@@ -30,6 +49,9 @@ interface AppState {
 
   // Actions - Workflows
   addPatient: (patient: Omit<Patient, 'id'>) => void;
+  updatePatient: (id: string, updates: Partial<Patient>) => void;
+  addDocument: (document: Omit<PatientDocument, 'id'>) => void;
+  updateConsent: (id: string, updates: Partial<PatientConsent>) => void;
   updateAppointmentStatus: (id: string, status: Appointment['status']) => void;
   createPrescription: (prescription: Omit<Prescription, 'id'>) => void;
   updatePrescriptionStatus: (id: string, status: Prescription['status']) => void;
@@ -44,8 +66,14 @@ interface AppState {
   // Utilities
   addTimelineEvent: (event: Omit<TimelineEvent, 'id' | 'timestamp'>) => void;
   addNotification: (notification: Omit<NotificationItem, 'id' | 'timestamp' | 'isRead'>) => void;
-  logAudit: (action: string, module: string, targetId: string) => void;
+  logAudit: (action: string, module: string, targetId: string, metadata?: Record<string, any>) => void;
   markNotificationRead: (id: string) => void;
+
+  // Security Operations
+  createIncident: (incident: Omit<SecurityIncident, 'id' | 'detectedAt'>) => void;
+  updateIncidentStatus: (id: string, status: SecurityIncident['status'], investigatorId?: string) => void;
+  addIncidentNote: (id: string, note: string, authorId: string) => void;
+  resolveAnomaly: (id: string, status: Anomaly['status']) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -57,6 +85,8 @@ export const useAppStore = create<AppState>()(
       
       users: mockUsers,
       patients: mockPatients,
+      documents: mockDocuments,
+      consents: mockConsents,
       appointments: mockAppointments,
       prescriptions: mockPrescriptions,
       labRequests: mockLabRequests,
@@ -66,7 +96,119 @@ export const useAppStore = create<AppState>()(
       timeline: mockTimelineEvents,
       notifications: mockNotifications,
       auditLogs: mockAuditLogs,
+      securityIncidents: mockSecurityIncidents,
+      anomalies: mockAnomalies,
       emergencyCases: mockEmergencyCases,
+      roles: mockRoles,
+      shifts: mockShifts,
+      sessions: mockSessions,
+      temporaryPermissions: mockTemporaryAccess,
+      accessRequests: mockAccessRequests,
+
+      // Users & Access Actions
+      addPatient: (patient) => {
+        const id = `PT-${Math.floor(1000 + Math.random() * 9000)}`;
+        const newPatient: Patient = { ...patient, id, qrCode: `qr-${id.toLowerCase()}` };
+        set((state) => ({ patients: [...state.patients, newPatient] }));
+        get().logAudit('Registered Patient', 'Patients', id);
+        get().addNotification({
+          userId: 'U-002', // Typically to Receptionist/Admin
+          category: 'SUCCESS',
+          message: `New patient ${patient.name} registered successfully.`,
+        });
+      },
+
+      updatePatient: (id, updates) => {
+        set((state) => ({
+          patients: state.patients.map((p) =>
+            p.id === id ? { ...p, ...updates } : p
+          ),
+        }));
+        get().logAudit('Updated Patient Profile', 'Patients', id);
+      },
+
+      addDocument: (document) => {
+        const id = `DOC-${Math.floor(100 + Math.random() * 900)}`;
+        const newDoc: PatientDocument = { ...document, id };
+        set((state) => ({ documents: [...state.documents, newDoc] }));
+        get().logAudit('Uploaded Document', 'Patients', document.patientId);
+      },
+
+      updateConsent: (id, updates) => {
+        set((state) => ({
+          consents: state.consents.map((c) =>
+            c.id === id ? { ...c, ...updates, updatedDate: new Date().toISOString() } : c
+          ),
+        }));
+        get().logAudit('Updated Consent', 'Patients', id);
+      },
+      updateUser: (id, updates) => {
+        set((state) => ({
+          users: state.users.map(u => u.id === id ? { ...u, ...updates } : u)
+        }));
+        get().logAudit('Updated User Profile', 'Users', id);
+      },
+      createUser: (user) => {
+        const id = `U-${Math.floor(100 + Math.random() * 900)}`;
+        const newUser: User = { ...user, id, status: 'ACTIVE', joiningDate: new Date().toISOString() };
+        set((state) => ({ users: [...state.users, newUser] }));
+        get().logAudit('Created User', 'Users', id);
+        get().addNotification({
+          userId: 'U-002', // Admin
+          category: 'SUCCESS',
+          message: `User ${newUser.name} created successfully.`,
+        });
+      },
+      suspendUser: (id) => {
+        set((state) => ({
+          users: state.users.map(u => u.id === id ? { ...u, status: 'SUSPENDED' } : u),
+          sessions: state.sessions.map(s => s.userId === id ? { ...s, status: 'REVOKED' } : s)
+        }));
+        get().logAudit('Suspended User', 'Users', id);
+        get().addNotification({
+          userId: 'U-002',
+          category: 'URGENT',
+          message: `User account suspended and active sessions revoked.`,
+        });
+      },
+      updateUserRole: (id, newRole) => {
+        set((state) => ({
+          users: state.users.map(u => u.id === id ? { ...u, role: newRole } : u)
+        }));
+        get().logAudit(`Changed Role to ${newRole}`, 'Users', id);
+      },
+      revokeSession: (sessionId) => {
+        set((state) => ({
+          sessions: state.sessions.map(s => s.id === sessionId ? { ...s, status: 'REVOKED' } : s)
+        }));
+        get().logAudit('Revoked Session', 'Sessions', sessionId);
+      },
+      updateRolePermissions: (roleId, permissions) => {
+        set((state) => ({
+          roles: state.roles.map(r => r.id === roleId ? { ...r, basePermissions: permissions } : r)
+        }));
+        get().logAudit('Updated Role Permissions', 'RBAC', roleId);
+      },
+      grantTemporaryAccess: (userId, permission, reason, durationHours) => {
+        const id = `TEMP-${Math.floor(1000 + Math.random() * 9000)}`;
+        const startDate = new Date();
+        const endDate = new Date(startDate.getTime() + durationHours * 3600000);
+        
+        const tempAccess: TemporaryAccess = {
+          id, userId, permission, reason,
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          status: 'ACTIVE'
+        };
+        
+        set((state) => ({ temporaryPermissions: [...state.temporaryPermissions, tempAccess] }));
+        get().logAudit(`Granted Temporary Access: ${permission.module}`, 'RBAC', userId);
+        get().addNotification({
+          userId: userId,
+          category: 'INFORMATION',
+          message: `You have been granted temporary access to ${permission.module} for ${durationHours} hours.`,
+        });
+      },
 
       // Auth
       login: (userId) => {
@@ -76,12 +218,6 @@ export const useAppStore = create<AppState>()(
       logout: () => set({ currentUser: null }),
       toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
 
-      // Add Patient
-      addPatient: (patient) => {
-        const newPatient: Patient = { ...patient, id: `P-${Math.floor(1000 + Math.random() * 9000)}` };
-        set((state) => ({ patients: [...state.patients, newPatient] }));
-        get().logAudit('Created Patient', 'Reception', newPatient.id);
-      },
 
       // Appointments
       updateAppointmentStatus: (id, status) => {
@@ -306,25 +442,109 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
-      logAudit: (action, module, targetId) => {
-        const user = get().currentUser;
-        if (!user) return;
+      logAudit: (action, module, targetId, metadata) => {
+        const state = get();
+        const currentUser = state.currentUser;
+        if (!currentUser) return;
+
+        const targetType = module.includes('Patient') ? 'Patient' : 'System';
         
-        const log: AuditLog = {
-          id: uuidv4(),
+        // Use auditService to calculate risk
+        const { riskScore, riskLevel } = auditService.calculateRiskScore(action, module, targetType, 'SUCCESS');
+
+        // Check for anomalies
+        const anomaly = auditService.detectAnomalies(currentUser.id, action, module, state.auditLogs);
+        if (anomaly) {
+          set((s) => ({ anomalies: [anomaly, ...s.anomalies] }));
+          
+          // Auto-generate security incident if score is high
+          if (anomaly.riskScore >= 80) {
+            get().createIncident({
+              severity: 'HIGH',
+              affectedUserId: currentUser.id,
+              relatedEventIds: anomaly.relatedEventIds,
+              reason: `Auto-escalated from Anomaly: ${anomaly.reason}`,
+              status: 'OPEN',
+              investigationNotes: []
+            });
+          }
+        }
+
+        const newLog: AuditLog = {
+          id: `AL-${Math.floor(1000 + Math.random() * 9000)}`,
           timestamp: new Date().toISOString(),
-          userId: user.id,
-          role: user.role,
+          actorId: currentUser.id,
+          actorName: currentUser.name,
+          actorRole: currentUser.role,
           action,
           module,
+          targetType,
           targetId,
-          status: 'Success'
+          status: 'SUCCESS',
+          riskLevel,
+          riskScore,
+          ipAddress: '192.168.1.100', // Mocked IP for frontend
+          device: navigator.userAgent.substring(0, 50),
+          sessionId: 'S-' + currentUser.id,
+          eventHash: auditService.generateHash ? auditService.generateHash(action + targetId + Date.now()) : 'tmp-hash-' + Date.now(),
+          metadata
         };
-        set((state) => ({ auditLogs: [log, ...state.auditLogs] }));
+
+        set((s) => ({
+          auditLogs: [newLog, ...s.auditLogs]
+        }));
+      },
+      
+      createIncident: (incident) => {
+        set((state) => ({
+          securityIncidents: [
+            {
+              ...incident,
+              id: `INC-${Math.floor(1000 + Math.random() * 9000)}`,
+              detectedAt: new Date().toISOString()
+            },
+            ...state.securityIncidents
+          ]
+        }));
+      },
+
+      updateIncidentStatus: (id, status, investigatorId) => {
+        set((state) => ({
+          securityIncidents: state.securityIncidents.map(inc => 
+            inc.id === id ? { 
+              ...inc, 
+              status, 
+              assignedInvestigatorId: investigatorId || inc.assignedInvestigatorId 
+            } : inc
+          )
+        }));
+      },
+
+      addIncidentNote: (id, note, authorId) => {
+        set((state) => ({
+          securityIncidents: state.securityIncidents.map(inc =>
+            inc.id === id ? {
+              ...inc,
+              investigationNotes: [
+                ...inc.investigationNotes,
+                { timestamp: new Date().toISOString(), authorId, note }
+              ]
+            } : inc
+          )
+        }));
+      },
+
+      resolveAnomaly: (id, status) => {
+        set((state) => ({
+          anomalies: state.anomalies.map(ano =>
+            ano.id === id ? { ...ano, status } : ano
+          )
+        }));
       }
     }),
     {
       name: 'smartcare-storage',
+      version: 3, // Bumping version to load missing data and types
     }
   )
 );

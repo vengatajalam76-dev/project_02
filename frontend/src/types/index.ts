@@ -6,11 +6,90 @@ export interface User {
   email: string;
   role: Role;
   department?: string;
-  status: 'ACTIVE' | 'INACTIVE';
+  designation?: string;
+  employeeId?: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  shiftId?: string;
+  joiningDate?: string;
   lastLogin?: string;
   phone?: string;
   avatarUrl?: string;
 }
+
+export interface Shift {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  days: string[];
+}
+
+export type PermissionType = 'VIEW' | 'CREATE' | 'EDIT' | 'DELETE' | 'APPROVE' | 'EXPORT' | 'MANAGE';
+export type AppModule = 'Command Center' | 'Users' | 'Patients' | 'Appointments' | 'Doctors' | 'Nursing' | 'Laboratory' | 'Pharmacy' | 'Billing' | 'Notifications' | 'Audit Logs' | 'Settings' | 'Emergency Workflow';
+
+export interface Permission {
+  module: AppModule;
+  actions: PermissionType[];
+}
+
+export interface RoleConfig {
+  id: string;
+  name: Role | string;
+  description: string;
+  basePermissions: Permission[];
+}
+
+export interface TemporaryAccess {
+  id: string;
+  userId: string;
+  permission: Permission;
+  reason: string;
+  startDate: string;
+  endDate: string;
+  status: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+}
+
+export interface AccessRequest {
+  id: string;
+  userId: string;
+  requestedPermission: Permission;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  timestamp: string;
+}
+
+export interface UserSession {
+  id: string;
+  userId: string;
+  device: string;
+  ipAddress: string;
+  loginTime: string;
+  lastActivity: string;
+  status: 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+}
+
+export interface PatientDocument {
+  id: string;
+  patientId: string;
+  name: string;
+  type: 'Laboratory Report' | 'Prescription' | 'Invoice' | 'Medical Record' | 'Consent Form' | 'Other';
+  uploadDate: string;
+  uploadedBy: string;
+  size: string;
+  url: string;
+}
+
+export interface PatientConsent {
+  id: string;
+  patientId: string;
+  type: 'Information Sharing' | 'Communication Preferences' | 'Treatment Consent' | 'Data Processing';
+  status: 'Granted' | 'Revoked' | 'Pending';
+  grantedDate: string;
+  updatedDate: string;
+  updatedBy: string;
+}
+
+export type JourneyStage = 'Registration' | 'Appointment' | 'Waiting' | 'Check-in' | 'Consultation' | 'Laboratory' | 'Pharmacy' | 'Billing' | 'Completed';
 
 export interface Patient {
   id: string;
@@ -18,6 +97,8 @@ export interface Patient {
   age: number;
   gender: 'Male' | 'Female' | 'Other';
   phone: string;
+  email?: string;
+  address?: string;
   bloodGroup: string;
   lastVisit: string;
   nextAppointment?: string;
@@ -25,6 +106,11 @@ export interface Patient {
   allergies: string[];
   currentMedications: string[];
   qrCode: string;
+  assignedDoctorId?: string;
+  department?: string;
+  registrationDate: string;
+  currentJourneyStage: JourneyStage;
+  emergencyContact?: string;
 }
 
 export interface Appointment {
@@ -161,10 +247,48 @@ export interface Vitals {
 export interface AuditLog {
   id: string;
   timestamp: string;
-  userId: string;
-  role: Role;
+  actorId: string;
+  actorName: string;
+  actorRole: Role;
   action: string;
   module: string;
+  targetType: string;
   targetId: string;
-  status: 'Success' | 'Failure';
+  patientId?: string;
+  workflowId?: string;
+  status: 'SUCCESS' | 'FAILURE' | 'DENIED' | 'WARNING';
+  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  riskScore: number;
+  ipAddress: string;
+  device: string;
+  sessionId: string;
+  metadata?: Record<string, any>;
+  previousValues?: Record<string, any>;
+  newValues?: Record<string, any>;
+  previousHash?: string;
+  eventHash: string;
+}
+
+export interface SecurityIncident {
+  id: string;
+  detectedAt: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  affectedUserId?: string;
+  relatedEventIds: string[];
+  reason: string;
+  assignedInvestigatorId?: string;
+  status: 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'FALSE_POSITIVE';
+  investigationNotes: { timestamp: string; authorId: string; note: string }[];
+}
+
+export interface Anomaly {
+  id: string;
+  detectedAt: string;
+  userId: string;
+  relatedEventIds: string[];
+  reason: string;
+  riskScore: number; // 0-100
+  status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
+  baselineMetric?: string;
+  currentMetric?: string;
 }
